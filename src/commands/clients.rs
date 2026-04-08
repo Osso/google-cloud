@@ -19,9 +19,6 @@ pub struct OAuthClient {
 pub struct ListClientsResponse {
     #[serde(default)]
     pub identity_aware_proxy_clients: Vec<OAuthClient>,
-    #[serde(default)]
-    #[allow(dead_code)]
-    pub next_page_token: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
