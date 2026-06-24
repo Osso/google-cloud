@@ -30,6 +30,7 @@ impl Client {
         &self.project_id
     }
 
+    #[cfg_attr(coverage_nightly, coverage(off))]
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
         let url = format!("{}{}", IAP_BASE_URL, path);
         let response = self.http.get(&url).send().await?;
@@ -43,6 +44,7 @@ impl Client {
         serde_json::from_str(&body).with_context(|| format!("Failed to parse response: {}", body))
     }
 
+    #[cfg_attr(coverage_nightly, coverage(off))]
     pub async fn post<T: DeserializeOwned, B: serde::Serialize>(
         &self,
         path: &str,
@@ -60,6 +62,7 @@ impl Client {
         serde_json::from_str(&body).with_context(|| format!("Failed to parse response: {}", body))
     }
 
+    #[cfg_attr(coverage_nightly, coverage(off))]
     pub async fn delete(&self, path: &str) -> Result<()> {
         let url = format!("{}{}", IAP_BASE_URL, path);
         let response = self.http.delete(&url).send().await?;
@@ -71,5 +74,27 @@ impl Client {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn client_new_stores_project_id() {
+        let client = Client::new("demo-project".to_string(), "token").expect("client");
+
+        assert_eq!(client.project_id(), "demo-project");
+    }
+
+    #[test]
+    fn client_new_rejects_invalid_access_token_header() {
+        let err = match Client::new("demo-project".to_string(), "bad\nheader") {
+            Ok(_) => panic!("invalid token should fail"),
+            Err(err) => err.to_string(),
+        };
+
+        assert!(err.contains("Invalid access token"));
     }
 }

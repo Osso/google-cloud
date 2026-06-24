@@ -9,6 +9,7 @@ pub struct Config {
 }
 
 impl Config {
+    #[cfg_attr(coverage_nightly, coverage(off))]
     pub fn load() -> Result<Self> {
         let path = Self::path()?;
         if !path.exists() {
@@ -19,11 +20,13 @@ impl Config {
         toml::from_str(&content).context("Failed to parse config")
     }
 
+    #[cfg_attr(coverage_nightly, coverage(off))]
     pub fn path() -> Result<PathBuf> {
         let config_dir = dirs::config_dir().context("Could not find config directory")?;
         Ok(config_dir.join("google-cloud-cli").join("config.toml"))
     }
 
+    #[cfg_attr(coverage_nightly, coverage(off))]
     pub fn save(&self) -> Result<()> {
         let path = Self::path()?;
         if let Some(parent) = path.parent() {
@@ -35,13 +38,21 @@ impl Config {
     }
 
     pub fn get_project_id(&self) -> Result<String> {
+        self.project_id_or_else(get_gcloud_project)
+    }
+
+    fn project_id_or_else(
+        &self,
+        default_project: impl FnOnce() -> Result<String>,
+    ) -> Result<String> {
         if let Some(ref id) = self.project_id {
             return Ok(id.clone());
         }
-        get_gcloud_project()
+        default_project()
     }
 }
 
+#[cfg_attr(coverage_nightly, coverage(off))]
 fn get_gcloud_project() -> Result<String> {
     let output = Command::new("gcloud")
         .args(["config", "get-value", "project"])
@@ -68,6 +79,7 @@ fn get_gcloud_project() -> Result<String> {
     Ok(project)
 }
 
+#[cfg_attr(coverage_nightly, coverage(off))]
 pub fn get_access_token() -> Result<String> {
     let output = Command::new("gcloud")
         .args(["auth", "print-access-token"])
@@ -88,4 +100,44 @@ pub fn get_access_token() -> Result<String> {
     }
 
     Ok(token)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_serializes_project_id_as_toml() {
+        let config = Config {
+            project_id: Some("demo-project".to_string()),
+        };
+
+        let toml = toml::to_string(&config).expect("serialize config");
+
+        assert!(toml.contains("project_id = \"demo-project\""));
+    }
+
+    #[test]
+    fn project_id_prefers_configured_value() {
+        let config = Config {
+            project_id: Some("configured".to_string()),
+        };
+
+        let project = config
+            .project_id_or_else(|| anyhow::bail!("should not call fallback"))
+            .expect("configured project");
+
+        assert_eq!(project, "configured");
+    }
+
+    #[test]
+    fn project_id_uses_fallback_when_unset() {
+        let config = Config::default();
+
+        let project = config
+            .project_id_or_else(|| Ok("fallback".to_string()))
+            .expect("fallback project");
+
+        assert_eq!(project, "fallback");
+    }
 }

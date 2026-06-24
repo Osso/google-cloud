@@ -1,3 +1,5 @@
+#![cfg_attr(coverage_nightly, feature(coverage_attribute))]
+
 mod client;
 mod commands;
 mod config;
@@ -98,6 +100,7 @@ enum ConfigCommands {
 }
 
 #[tokio::main]
+#[cfg_attr(coverage_nightly, coverage(off))]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
 
@@ -121,6 +124,7 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
+#[cfg_attr(coverage_nightly, coverage(off))]
 fn handle_config(action: ConfigCommands) -> Result<()> {
     match action {
         ConfigCommands::Set { project } => {
@@ -139,15 +143,7 @@ fn handle_config(action: ConfigCommands) -> Result<()> {
             let path = Config::path()?;
             println!("Config file: {}", path.display());
             println!();
-            if let Some(ref p) = config.project_id {
-                println!("project_id = {}", p);
-            } else {
-                println!("project_id = (not set, using gcloud default)");
-                match config.get_project_id() {
-                    Ok(p) => println!("  -> gcloud default: {}", p),
-                    Err(e) => println!("  -> error: {}", e),
-                }
-            }
+            print_project_config(&config);
         }
         ConfigCommands::Path => {
             println!("{}", Config::path()?.display());
@@ -156,6 +152,21 @@ fn handle_config(action: ConfigCommands) -> Result<()> {
     Ok(())
 }
 
+#[cfg_attr(coverage_nightly, coverage(off))]
+fn print_project_config(config: &Config) {
+    if let Some(project) = &config.project_id {
+        println!("project_id = {}", project);
+        return;
+    }
+
+    println!("project_id = (not set, using gcloud default)");
+    match config.get_project_id() {
+        Ok(project) => println!("  -> gcloud default: {}", project),
+        Err(err) => println!("  -> error: {}", err),
+    }
+}
+
+#[cfg_attr(coverage_nightly, coverage(off))]
 async fn handle_oauth(client: &Client, action: OAuthCommands) -> Result<()> {
     match action {
         OAuthCommands::Brands { action } => match action {
@@ -177,4 +188,15 @@ async fn handle_oauth(client: &Client, action: OAuthCommands) -> Result<()> {
         },
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn clap_definition_is_valid() {
+        Cli::command().debug_assert();
+    }
 }

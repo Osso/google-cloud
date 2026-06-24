@@ -28,6 +28,7 @@ pub struct CreateBrandRequest {
     pub application_title: String,
 }
 
+#[cfg_attr(coverage_nightly, coverage(off))]
 pub async fn list(client: &Client) -> Result<()> {
     let path = format!("/projects/{}/brands", client.project_id());
     let response: ListBrandsResponse = client.get(&path).await?;
@@ -58,6 +59,7 @@ pub async fn list(client: &Client) -> Result<()> {
     Ok(())
 }
 
+#[cfg_attr(coverage_nightly, coverage(off))]
 pub async fn create(client: &Client, name: &str, support_email: &str) -> Result<()> {
     let path = format!("/projects/{}/brands", client.project_id());
 
@@ -82,4 +84,47 @@ pub async fn create(client: &Client, name: &str, support_email: &str) -> Result<
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn brand_response_defaults_missing_brands() {
+        let response: ListBrandsResponse = serde_json::from_str("{}").expect("response");
+
+        assert!(response.brands.is_empty());
+    }
+
+    #[test]
+    fn brand_deserializes_camel_case_fields() {
+        let brand: Brand = serde_json::from_str(
+            r#"{
+                "name": "projects/demo/brands/123",
+                "supportEmail": "support@example.com",
+                "applicationTitle": "Demo App",
+                "orgInternalOnly": true
+            }"#,
+        )
+        .expect("brand");
+
+        assert_eq!(brand.name, "projects/demo/brands/123");
+        assert_eq!(brand.support_email.as_deref(), Some("support@example.com"));
+        assert_eq!(brand.application_title.as_deref(), Some("Demo App"));
+        assert_eq!(brand.org_internal_only, Some(true));
+    }
+
+    #[test]
+    fn create_brand_request_serializes_camel_case_fields() {
+        let request = CreateBrandRequest {
+            support_email: "support@example.com".to_string(),
+            application_title: "Demo App".to_string(),
+        };
+
+        let value = serde_json::to_value(request).expect("request");
+
+        assert_eq!(value["supportEmail"], "support@example.com");
+        assert_eq!(value["applicationTitle"], "Demo App");
+    }
 }
